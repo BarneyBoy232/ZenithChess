@@ -92,18 +92,36 @@ export function buildTree(parsedGame) {
   return processMove(moves[0], 0, 1);
 }
 
+// Remove chess.com-specific embedded comment tags that break the parser
+// e.g. [%clk 1:30:00], [%arrow Ge2e4], [%cal Ge2e4], [%eval 0.5]
+// We preserve our own [%zen ...] tags
+function sanitizePGN(pgn) {
+  return pgn
+    .replace(/^﻿/, '')                    // strip BOM
+    .replace(/\r\n/g, '\n').replace(/\r/g, '\n') // normalize line endings
+    .replace(/\[%(?!zen)[^\]]*\]/g, '')        // strip chess.com tags (not zen)
+    .replace(/\{\s*\}/g, '')                   // remove empty comments left behind
+    .trim();
+}
+
 export function parsePGN(pgnText) {
-  try {
-    const games = parse(pgnText, { startRule: 'games' });
-    if (!games || games.length === 0) return null;
-    const game = games[0];
-    const headers = {};
-    (game.tags || []).forEach(t => { headers[t.name] = t.value; });
-    return { headers, tree: buildTree(game), raw: pgnText };
-  } catch (e) {
-    console.error('PGN parse error:', e);
-    return null;
+  const clean = sanitizePGN(pgnText);
+  // Try 'games' first (handles multiple games), fall back to 'game'
+  for (const rule of ['games', 'game']) {
+    try {
+      const result = parse(clean, { startRule: rule });
+      const game = rule === 'games' ? result?.[0] : result;
+      if (!game) continue;
+      const headers = {};
+      (game.tags || []).forEach(t => { headers[t.name] = t.value; });
+      const tree = buildTree(game);
+      if (tree) return { headers, tree, raw: pgnText };
+    } catch (e) {
+      // try next rule
+    }
   }
+  console.error('PGN parse failed after sanitization');
+  return null;
 }
 
 // Serialize our tree back to PGN
