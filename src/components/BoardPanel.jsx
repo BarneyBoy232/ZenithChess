@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import PieceSetSwitcher, { buildCustomPieces } from './PieceSetSwitcher';
+import BoardThemeSwitcher, { BOARD_THEMES } from './BoardThemeSwitcher';
 
 export default function BoardPanel({ fen, orientation = 'white' }) {
   const [pieceSet, setPieceSet] = useState('cburnett');
+  const [boardThemeId, setBoardThemeId] = useState('felt');
+
   const customPieces = buildCustomPieces(pieceSet);
+  const theme = BOARD_THEMES.find(t => t.id === boardThemeId) || BOARD_THEMES[0];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* Board with subtle shadow to lift it off the felt */}
       <div style={{
         width: 404,
         maxWidth: '100%',
@@ -21,12 +24,14 @@ export default function BoardPanel({ fen, orientation = 'white' }) {
           boardOrientation={orientation}
           customPieces={customPieces}
           arePiecesDraggable={false}
-          customDarkSquareStyle={{ backgroundColor: '#6b8c3e' }}
-          customLightSquareStyle={{ backgroundColor: '#d4ca9a' }}
+          customDarkSquareStyle={theme.dark}
+          customLightSquareStyle={theme.light}
+          customBoardStyle={theme.board}
           boardWidth={404}
         />
       </div>
       <PieceSetSwitcher current={pieceSet} onChange={setPieceSet} />
+      <BoardThemeSwitcher current={boardThemeId} onChange={setBoardThemeId} />
     </div>
   );
 }
