@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePGN } from './hooks/usePGN';
 import BoardPanel from './components/BoardPanel';
 import OpeningTree from './components/OpeningTree';
@@ -21,9 +21,20 @@ const C = {
 };
 
 export default function App() {
-  const { headers, tree, selectedId, boardFen, error, loadPGN, selectNode, updateNodeData, exportPGN } = usePGN();
+  const { headers, tree, selectedId, boardFen, error, loadPGN, selectNode, goNext, goPrev, updateNodeData, exportPGN } = usePGN();
   const [showImport, setShowImport] = useState(false);
   const [orientation, setOrientation] = useState('white');
+
+  // Keyboard navigation
+  useEffect(() => {
+    function onKey(e) {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); goNext(); }
+      if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); goPrev(); }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goNext, goPrev]);
 
   const selectedNode = tree ? findNodeById(tree, selectedId) : null;
 
@@ -118,7 +129,7 @@ export default function App() {
             overflowY: 'auto',
             background: C.feltMid,
           }}>
-            <BoardPanel fen={boardFen} orientation={orientation} />
+            <BoardPanel fen={boardFen} orientation={orientation} onNext={goNext} onPrev={goPrev} />
 
             {/* Move info card */}
             {selectedNode && (selectedNode.comment || selectedNode.zenMeta?.winrate !== undefined || selectedNode.zenMeta?.commonality !== undefined) && (

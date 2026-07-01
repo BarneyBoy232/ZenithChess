@@ -1,62 +1,42 @@
 import { useState, useCallback } from 'react';
 import { Chess } from 'chess.js';
-import { parsePGN, serializePGN, updateNode, findNodeById, flattenMainline } from '../utils/pgn';
+import { parsePGN, serializePGN, updateNode, findNodeById } from '../utils/pgn';
+
+// Find the path (array of nodes) from root to targetId
+function findPath(tree, targetId) {
+  function search(node, path) {
+    if (!node) return null;
+    const next = [...path, node];
+    if (node.id === targetId) return next;
+    const fromNext = search(node.next, next);
+    if (fromNext) return fromNext;
+    // Variations are siblings — they share the parent path (exclude current node)
+    for (const v of (node.variations || [])) {
+      const found = search(v, path);
+      if (found) return found;
+    }
+    return null;
+  }
+  return search(tree, []);
+}
+
+// Replay the path to get FEN
+function fenForPath(path) {
+  const c = new Chess();
+  for (const n of path) {
+    try { c.move(n.san); } catch { break; }
+  }
+  return c.fen();
+}
 
 export function usePGN() {
   const [headers, setHeaders] = useState({ Event: '?', White: '?', Black: '?', Result: '*' });
-  const [tree, setTree] = useState(null);
+  const [tree, setTree]       = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [boardFen, setBoardFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-  const [error, setError] = useState(null);
+  const [error, setError]     = useState(null);
 
-  // Compute FEN for a given node by replaying moves to that point
-  const getFenForNode = useCallback((targetId, rootTree) => {
-    const chess = new Chess();
-    function traverse(node) {
-      if (!node) return false;
-      chess.move(node.san);
-      if (node.id === targetId) return true;
-      // Try main line
-      if (node.next && traverse(node.next)) return true;
-      // Undo and try variations
-      chess.undo();
-      for (const v of (node.variations || [])) {
-        chess.move(node.san); // re-apply this node's move before variation
-        // Actually variations branch BEFORE this move - re-think
-        // Variations in PGN are alternatives TO this move, not after
-        chess.undo();
-        const chess2 = new Chess();
-        // We need a fresh replay - use the path approach instead
-        return false;
-      }
-      return false;
-    }
-    // Simple approach: BFS to find path to node, replay path
-    function findPath(node, targetId, path = []) {
-      if (!node) return null;
-      const newPath = [...path, node];
-      if (node.id === targetId) return newPath;
-      // Main line
-      if (node.next) {
-        const found = findPath(node.next, targetId, newPath);
-        if (found) return found;
-      }
-      // Variations (these are siblings, not children - they branch from parent)
-      for (const v of (node.variations || [])) {
-        const found = findPath(v, targetId, path); // variations share same parent path (exclude current node)
-        if (found) return found;
-      }
-      return null;
-    }
-
-    const path = findPath(rootTree, targetId);
-    if (!path) return null;
-    const c = new Chess();
-    for (const n of path) {
-      try { c.move(n.san); } catch { break; }
-    }
-    return c.fen();
-  }, []);
+  const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
   const loadPGN = useCallback((pgnText) => {
     setError(null);
@@ -68,34 +48,59 @@ export function usePGN() {
     setHeaders(result.headers);
     setTree(result.tree);
     setSelectedId(null);
-    setBoardFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    setBoardFen(START_FEN);
   }, []);
 
-  const selectNode = useCallback((nodeId, currentTree) => {
+  const selectNodeById = useCallback((nodeId, currentTree) => {
+    if (!nodeId) { setSelectedId(null); setBoardFen(START_FEN); return; }
+    const path = findPath(currentTree, nodeId);
+    if (!path) return;
     setSelectedId(nodeId);
-    const fen = getFenForNode(nodeId, currentTree);
-    if (fen) setBoardFen(fen);
-  }, [getFenForNode]);
+    setBoardFen(fenForPath(path));
+  }, []);
+
+  // Go to next move in current line
+  const goNext = useCallback((currentTree, currentId) => {
+    if (!currentTree) return;
+    if (!currentId) {
+      // Nothing selected — start at root
+      selectNodeById(currentTree.id, currentTree);
+      return;
+    }
+    const node = findNodeById(currentTree, currentId);
+    if (node?.next) selectNodeById(node.next.id, currentTree);
+  }, [selectNodeById]);
+
+  // Go to previous move (parent in path)
+  const goPrev = useCallback((currentTree, currentId) => {
+    if (!currentTree || !currentId) return;
+    const path = findPath(currentTree, currentId);
+    if (!path || path.length < 2) {
+      // Already at root — go to start position
+      setSelectedId(null);
+      setBoardFen(START_FEN);
+      return;
+    }
+    const parent = path[path.length - 2];
+    selectNodeById(parent.id, currentTree);
+  }, [selectNodeById]);
 
   const updateNodeData = useCallback((nodeId, updater) => {
-    setTree(prev => {
-      const newTree = updateNode(prev, nodeId, updater);
-      return newTree;
-    });
+    setTree(prev => updateNode(prev, nodeId, updater));
   }, []);
 
-  const exportPGN = useCallback(() => {
-    return serializePGN(headers, tree);
-  }, [headers, tree]);
+  const exportPGN = useCallback(() => serializePGN(headers, tree), [headers, tree]);
 
   return {
     headers, setHeaders,
-    tree, setTree,
+    tree,
     selectedId,
     boardFen,
     error,
     loadPGN,
-    selectNode: (id) => selectNode(id, tree),
+    selectNode:   (id)  => selectNodeById(id, tree),
+    goNext:       ()    => goNext(tree, selectedId),
+    goPrev:       ()    => goPrev(tree, selectedId),
     updateNodeData,
     exportPGN,
   };
