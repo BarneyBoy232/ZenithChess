@@ -1,169 +1,215 @@
+import { Fragment } from 'react';
 import { NAG_MAP } from '../utils/pgn';
 
-const NAG_BADGE = ({ nags }) => {
-  if (!nags || nags.length === 0) return null;
-  const top = nags[0];
-  const info = NAG_MAP[top];
-  if (!info) return null;
-  return (
-    <span style={{
-      fontSize: 10,
-      fontWeight: 700,
-      background: info.color,
-      color: '#fff',
-      borderRadius: 3,
-      padding: '1px 4px',
-      marginLeft: 3,
-      verticalAlign: 'middle',
-    }}>
-      {info.symbol}
-    </span>
-  );
-};
+// ── Move box ─────────────────────────────────────────────────────────────────
 
-const CHOICE_BADGE = ({ color }) => (
-  <span style={{
-    fontSize: 9,
-    fontWeight: 700,
-    background: color === 'w' ? 'rgba(200,168,75,0.25)' : 'rgba(255,255,255,0.08)',
-    color: color === 'w' ? '#c8a84b' : '#a8b89e',
-    border: color === 'w' ? '1px solid rgba(200,168,75,0.5)' : '1px solid #3d5e4a',
-    borderRadius: 3,
-    padding: '1px 6px',
-    marginLeft: 6,
-    letterSpacing: '0.05em',
-  }}>
-    {color === 'w' ? 'YOUR CHOICE' : 'OPP CHOICE'}
-  </span>
-);
-
-function MoveChip({ node, isSelected, onClick }) {
-  const moveNum = Math.ceil(node.ply / 2);
-  const isWhite = node.ply % 2 === 1;
-  const label = isWhite ? `${moveNum}. ${node.san}` : `${node.san}`;
-
-  const winrate = node.zenMeta?.winrate;
-  const isBest = node.zenMeta?.bestLine;
+function MoveBox({ node, isSelected, onClick }) {
+  const isWhite  = node.color === 'w';
+  const isBest   = node.zenMeta?.bestLine;
+  const topNag   = node.nags?.[0];
+  const nagInfo  = topNag ? NAG_MAP[topNag] : null;
+  const winrate  = node.zenMeta?.winrate;
+  const moveNum  = Math.ceil(node.ply / 2);
 
   return (
-    <button
+    <div
       onClick={() => onClick(node.id)}
       title={[
         node.comment,
         winrate !== undefined ? `Win rate: ${winrate}%` : '',
         node.zenMeta?.commonality !== undefined ? `Commonality: #${node.zenMeta.commonality}` : '',
         isBest ? '★ Best line' : '',
-      ].filter(Boolean).join('\n')}
+      ].filter(Boolean).join('\n') || node.san}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '3px 9px',
-        borderRadius: 4,
+        gap: 4,
+        padding: '5px 10px',
+        borderRadius: 6,
         border: isSelected
           ? '2px solid #c8a84b'
           : isBest
             ? '1px solid #4a7358'
-            : '1px solid transparent',
+            : `1px solid ${isWhite ? '#b0a070' : '#2a4a30'}`,
         background: isSelected
-          ? 'rgba(200,168,75,0.18)'
-          : 'transparent',
-        color: isSelected ? '#c8a84b' : '#d4cfc0',
+          ? (isWhite ? 'rgba(200,168,75,0.25)' : 'rgba(200,168,75,0.18)')
+          : isWhite
+            ? '#e8dfc0'   // warm parchment for white moves
+            : '#263826',  // dark felt for black moves
+        color: isWhite ? '#1a1a0a' : '#e8f0e0',
         cursor: 'pointer',
-        fontSize: 13,
+        fontSize: 12,
         fontFamily: 'monospace',
+        fontWeight: 700,
         whiteSpace: 'nowrap',
-        gap: 3,
-        transition: 'background 0.1s, color 0.1s',
+        userSelect: 'none',
+        boxShadow: isSelected
+          ? '0 0 0 2px rgba(200,168,75,0.3)'
+          : '0 1px 3px rgba(0,0,0,0.3)',
+        transition: 'opacity 0.12s',
+        minWidth: 52,
+        justifyContent: 'center',
       }}
-      onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
-      onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent'; }}
+      onMouseEnter={e => { if (!isSelected) e.currentTarget.style.opacity = '0.8'; }}
+      onMouseLeave={e => { e.currentTarget.style.opacity = '1'; }}
     >
-      {isBest && <span style={{ color: '#c8a84b', fontSize: 11 }}>★</span>}
-      {label}
-      <NAG_BADGE nags={node.nags} />
-      {winrate !== undefined && (
-        <span style={{ fontSize: 10, color: '#6b8272', marginLeft: 5 }}>{winrate}%</span>
+      {isBest && <span style={{ fontSize: 10, color: '#c8a84b' }}>★</span>}
+      <span style={{ color: isWhite ? '#6b5830' : '#6b8272', fontSize: 10, marginRight: 1 }}>
+        {isWhite ? `${moveNum}.` : `${moveNum}…`}
+      </span>
+      {node.san}
+      {nagInfo && (
+        <span style={{
+          fontSize: 9, fontWeight: 800,
+          background: nagInfo.color, color: '#fff',
+          borderRadius: 3, padding: '1px 3px', marginLeft: 2,
+        }}>
+          {nagInfo.symbol}
+        </span>
       )}
-    </button>
-  );
-}
-
-function VariationBlock({ node, selectedId, onSelect, depth }) {
-  return (
-    <div style={{
-      marginLeft: 14,
-      paddingLeft: 10,
-      borderLeft: '2px solid #3d5e4a',
-      marginTop: 3,
-      marginBottom: 3,
-    }}>
-      <TreeLine node={node} selectedId={selectedId} onSelect={onSelect} depth={depth + 1} />
+      {winrate !== undefined && (
+        <span style={{ fontSize: 9, color: isWhite ? '#8a6830' : '#6b8272', marginLeft: 2 }}>
+          {winrate}%
+        </span>
+      )}
     </div>
   );
 }
 
-function TreeLine({ node, selectedId, onSelect, depth = 0 }) {
+// ── Vertical connector between boxes ─────────────────────────────────────────
+
+const VLine = ({ height = 14 }) => (
+  <div style={{ width: 2, height, background: '#3d5e4a', borderRadius: 1, flexShrink: 0 }} />
+);
+
+// ── Horizontal branch bar ─────────────────────────────────────────────────────
+// Draws the comb-shaped connector: one vertical line coming in, horizontal bar,
+// then N vertical lines going out.
+
+function BranchBar({ count }) {
+  if (count <= 1) return <VLine />;
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'flex-start',
+      width: '100%',
+      position: 'relative',
+      height: 16,
+      justifyContent: 'space-around',
+    }}>
+      {/* Horizontal bar across the top */}
+      <div style={{
+        position: 'absolute',
+        top: 0,
+        left: '50%',
+        right: 0,
+        // drawn by the column wrappers instead
+      }} />
+    </div>
+  );
+}
+
+// ── Core recursive renderer ───────────────────────────────────────────────────
+
+function FlowSegment({ node, selectedId, onSelect }) {
   if (!node) return null;
 
-  const segment = [];
+  // Collect linear run of moves (no branching) up to and including the first branch node
+  const linear = [];
   let cur = node;
   while (cur) {
-    segment.push(cur);
-    if (cur.variations && cur.variations.length > 0) break;
+    linear.push(cur);
+    const hasBranch = cur.variations && cur.variations.length > 0;
+    if (hasBranch || !cur.next) break;
     cur = cur.next;
   }
 
-  const branchNode = segment[segment.length - 1];
-  const hasVariations = branchNode && branchNode.variations && branchNode.variations.length > 0;
-  const branchColor = branchNode?.color;
+  const last = linear[linear.length - 1];
+  const hasBranch = last.variations && last.variations.length > 0;
+
+  // All branches: main continuation of last node + its variation siblings
+  const branches = hasBranch
+    ? [last.next, ...last.variations].filter(Boolean)
+    : [];
 
   return (
-    <div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, marginBottom: hasVariations ? 5 : 0 }}>
-        {segment.map(n => (
-          <MoveChip key={n.id} node={n} isSelected={selectedId === n.id} onClick={onSelect} />
-        ))}
-        {hasVariations && <CHOICE_BADGE color={branchColor} />}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 
-      {hasVariations && (
-        <div style={{ marginTop: 4 }}>
-          {branchNode.next && (
-            <div style={{ marginBottom: 3, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-              <span style={{
-                fontSize: 9, color: '#4a7358', fontWeight: 700, letterSpacing: '0.05em',
-                marginTop: 5, flexShrink: 0,
-              }}>
-                {branchNode.zenMeta?.bestLine ? '★ MAIN' : 'MAIN'}
-              </span>
-              <TreeLine node={branchNode.next} selectedId={selectedId} onSelect={onSelect} depth={depth} />
-            </div>
-          )}
-          {branchNode.variations.map(v => (
-            <VariationBlock key={v.id} node={v} selectedId={selectedId} onSelect={onSelect} depth={depth} />
-          ))}
-        </div>
+      {/* Linear run of boxes */}
+      {linear.map((n, i) => (
+        <Fragment key={n.id}>
+          {i > 0 && <VLine />}
+          <MoveBox node={n} isSelected={selectedId === n.id} onClick={onSelect} />
+        </Fragment>
+      ))}
+
+      {/* Branch fork */}
+      {hasBranch && branches.length > 0 && (
+        <>
+          {/* Stem line coming down from last node */}
+          <VLine height={10} />
+
+          {/* Branch row */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 0 }}>
+            {branches.map((b, i) => {
+              const isFirst = i === 0;
+              const isLast  = i === branches.length - 1;
+              return (
+                <div
+                  key={b.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    // Top border forms the horizontal comb bar
+                    borderTop: '2px solid #3d5e4a',
+                    borderLeft:  !isFirst ? 'none' : 'none',
+                    marginTop: 0,
+                    paddingTop: 8,
+                    paddingLeft:  16,
+                    paddingRight: 16,
+                  }}
+                >
+                  <VLine height={6} />
+                  <FlowSegment node={b} selectedId={selectedId} onSelect={onSelect} />
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      {!hasVariations && cur && (
-        <TreeLine node={cur} selectedId={selectedId} onSelect={onSelect} depth={depth} />
+      {/* No branches — but last has a continuation (shouldn't happen due to while loop, but safety) */}
+      {!hasBranch && last.next && (
+        <>
+          <VLine />
+          <FlowSegment node={last.next} selectedId={selectedId} onSelect={onSelect} />
+        </>
       )}
     </div>
   );
 }
+
+// ── Public export ─────────────────────────────────────────────────────────────
 
 export default function OpeningTree({ tree, selectedId, onSelect }) {
   if (!tree) {
     return (
-      <div style={{ color: '#6b8272', fontSize: 13, padding: '12px 4px' }}>
+      <div style={{ color: '#6b8272', fontSize: 13, paddingTop: 8 }}>
         No PGN loaded yet.
       </div>
     );
   }
 
   return (
-    <div style={{ fontFamily: 'monospace', fontSize: 13, padding: '4px 0' }}>
-      <TreeLine node={tree} selectedId={selectedId} onSelect={onSelect} />
+    <div style={{
+      overflowX: 'auto',
+      overflowY: 'auto',
+      padding: '8px 4px 24px',
+      // Allow the tree to be as wide as it needs
+      minWidth: 'max-content',
+    }}>
+      <FlowSegment node={tree} selectedId={selectedId} onSelect={onSelect} />
     </div>
   );
 }
