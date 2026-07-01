@@ -6,6 +6,20 @@ import AnnotationPanel from './components/AnnotationPanel';
 import ImportModal from './components/ImportModal';
 import { findNodeById } from './utils/pgn';
 
+const C = {
+  feltDark:   '#1e3022',
+  feltMid:    '#2a4030',
+  feltLight:  '#365240',
+  feltBorder: '#3d5e4a',
+  feltShine:  '#4a7358',
+  gold:       '#c8a84b',
+  goldDim:    '#8a6f2a',
+  text:       '#f0ede5',
+  textSec:    '#a8b89e',
+  textMuted:  '#6b8272',
+  danger:     '#c0392b',
+};
+
 export default function App() {
   const { headers, tree, selectedId, boardFen, error, loadPGN, selectNode, updateNodeData, exportPGN } = usePGN();
   const [showImport, setShowImport] = useState(false);
@@ -29,42 +43,49 @@ export default function App() {
   }
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: '#141414',
-      color: '#ddd',
-      fontFamily: 'system-ui, sans-serif',
-      display: 'flex',
-      flexDirection: 'column',
-    }}>
+    <div style={{ minHeight: '100vh', background: C.feltDark, color: C.text, fontFamily: 'system-ui, sans-serif', display: 'flex', flexDirection: 'column' }}>
+
       {/* Header */}
       <header style={{
-        background: '#1a1a1a',
-        borderBottom: '1px solid #333',
-        padding: '10px 20px',
+        background: C.feltMid,
+        borderBottom: `1px solid ${C.feltBorder}`,
+        padding: '0 20px',
         display: 'flex',
         alignItems: 'center',
-        gap: 16,
-        flexWrap: 'wrap',
+        gap: 18,
+        height: 52,
+        flexShrink: 0,
       }}>
-        <span style={{ fontSize: 20, fontWeight: 800, color: '#7ec8e3', letterSpacing: '-0.5px' }}>
-          ZenithChess
-        </span>
-        {tree && (
-          <span style={{ color: '#777', fontSize: 13 }}>
-            {headers.White} vs {headers.Black}
-            {headers.Event && headers.Event !== '?' ? ` — ${headers.Event}` : ''}
+        {/* Logo mark */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 22 }}>♟</span>
+          <span style={{ fontSize: 17, fontWeight: 800, color: C.gold, letterSpacing: '-0.3px' }}>
+            ZenithChess
           </span>
+        </div>
+
+        {/* Game title */}
+        {tree && (
+          <div style={{
+            background: C.feltLight,
+            border: `1px solid ${C.feltBorder}`,
+            borderRadius: 4,
+            padding: '3px 10px',
+            fontSize: 12,
+            color: C.textSec,
+          }}>
+            {headers.White} <span style={{ color: C.textMuted }}>vs</span> {headers.Black}
+            {headers.Event && headers.Event !== '?' &&
+              <span style={{ color: C.textMuted }}> — {headers.Event}</span>}
+          </div>
         )}
+
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <Btn onClick={() => setShowImport(true)}>Import PGN</Btn>
-          {tree && <Btn onClick={handleExport} variant="ghost">Export PGN</Btn>}
+          <Btn onClick={() => setShowImport(true)} primary>Import PGN</Btn>
+          {tree && <Btn onClick={handleExport}>Export PGN</Btn>}
           {tree && (
-            <Btn
-              onClick={() => setOrientation(o => o === 'white' ? 'black' : 'white')}
-              variant="ghost"
-            >
-              Flip Board
+            <Btn onClick={() => setOrientation(o => o === 'white' ? 'black' : 'white')}>
+              ⇅ Flip
             </Btn>
           )}
         </div>
@@ -72,78 +93,90 @@ export default function App() {
 
       {/* Error bar */}
       {error && (
-        <div style={{ background: '#2a1010', borderBottom: '1px solid #ca3431', padding: '8px 20px', color: '#ca3431', fontSize: 13 }}>
+        <div style={{ background: '#3a1010', borderBottom: `1px solid ${C.danger}`, padding: '7px 20px', color: '#e87070', fontSize: 13 }}>
           {error}
         </div>
       )}
 
-      {/* Main layout */}
+      {/* Main 3-panel layout */}
       {tree && (
         <main style={{
           flex: 1,
           display: 'grid',
-          gridTemplateColumns: '436px 1fr 280px',
+          gridTemplateColumns: '436px 1fr 290px',
           overflow: 'hidden',
-          height: 'calc(100vh - 57px)',
+          height: 'calc(100vh - 52px)',
         }}>
-          {/* Left: Board */}
+
+          {/* ── Left: Board ── */}
           <div style={{
-            borderRight: '1px solid #2a2a2a',
+            borderRight: `1px solid ${C.feltBorder}`,
             padding: 16,
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
             overflowY: 'auto',
+            background: C.feltMid,
           }}>
             <BoardPanel fen={boardFen} orientation={orientation} />
-            {selectedNode && (
+
+            {/* Move info card */}
+            {selectedNode && (selectedNode.comment || selectedNode.zenMeta?.winrate !== undefined || selectedNode.zenMeta?.commonality !== undefined) && (
               <div style={{
-                background: '#1a1a1a',
-                border: '1px solid #333',
+                background: C.feltLight,
+                border: `1px solid ${C.feltBorder}`,
                 borderRadius: 6,
-                padding: 10,
+                padding: '10px 12px',
                 fontSize: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 5,
               }}>
                 {selectedNode.comment && (
-                  <p style={{ color: '#aaa', margin: '0 0 4px' }}>📝 {selectedNode.comment}</p>
+                  <p style={{ color: C.textSec, margin: 0 }}>📝 {selectedNode.comment}</p>
                 )}
                 {selectedNode.zenMeta?.winrate !== undefined && (
-                  <p style={{ color: '#8bc', margin: '0 0 4px' }}>
-                    Win rate: <strong>{selectedNode.zenMeta.winrate}%</strong>
+                  <p style={{ margin: 0 }}>
+                    <span style={{ color: C.textMuted }}>Win rate </span>
+                    <strong style={{ color: C.gold }}>{selectedNode.zenMeta.winrate}%</strong>
                   </p>
                 )}
                 {selectedNode.zenMeta?.commonality !== undefined && (
-                  <p style={{ color: '#ca8', margin: 0 }}>
-                    Commonality rank: <strong>#{selectedNode.zenMeta.commonality}</strong>
+                  <p style={{ margin: 0 }}>
+                    <span style={{ color: C.textMuted }}>Commonality </span>
+                    <strong style={{ color: C.textSec }}>#{selectedNode.zenMeta.commonality}</strong>
                   </p>
                 )}
               </div>
             )}
           </div>
 
-          {/* Centre: Opening tree */}
+          {/* ── Centre: Opening tree ── */}
           <div style={{
-            borderRight: '1px solid #2a2a2a',
-            padding: '12px 16px',
+            borderRight: `1px solid ${C.feltBorder}`,
+            padding: '14px 16px',
             overflowY: 'auto',
+            background: C.feltDark,
           }}>
-            <div style={{ color: '#888', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
-              Opening Tree
-            </div>
+            <SectionLabel>Opening Tree</SectionLabel>
             <OpeningTree tree={tree} selectedId={selectedId} onSelect={selectNode} />
           </div>
 
-          {/* Right: Annotations */}
-          <div style={{ padding: '12px 14px', overflowY: 'auto' }}>
-            <div style={{ color: '#888', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
-              Annotate
-            </div>
+          {/* ── Right: Annotations ── */}
+          <div style={{
+            padding: '14px',
+            overflowY: 'auto',
+            background: C.feltMid,
+            borderLeft: `1px solid ${C.feltBorder}`,
+          }}>
+            <SectionLabel>Annotate</SectionLabel>
             <AnnotationPanel node={selectedNode} onUpdate={updateNodeData} />
           </div>
+
         </main>
       )}
 
-      {/* Landing state */}
+      {/* Landing */}
       {!tree && (
         <div style={{
           flex: 1,
@@ -151,28 +184,17 @@ export default function App() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 16,
+          gap: 18,
         }}>
-          <div style={{ fontSize: 64 }}>♟</div>
-          <div style={{ fontSize: 22, color: '#555' }}>Import a PGN to begin</div>
-          <div style={{ fontSize: 13, color: '#444', maxWidth: 360, textAlign: 'center' }}>
-            Export from chess.com Analysis Board → Share → Download PGN, then import here.
+          <div style={{ fontSize: 72, filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))' }}>♟</div>
+          <div style={{ fontSize: 24, fontWeight: 700, color: C.gold }}>ZenithChess</div>
+          <div style={{ fontSize: 14, color: C.textMuted, maxWidth: 340, textAlign: 'center', lineHeight: 1.6 }}>
+            Import a PGN from chess.com's Analysis Board to start studying your openings.
           </div>
-          <button
-            onClick={() => setShowImport(true)}
-            style={{
-              padding: '10px 28px',
-              background: '#7ec8e3',
-              color: '#000',
-              border: 'none',
-              borderRadius: 6,
-              fontSize: 15,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Import PGN
-          </button>
+          <div style={{ fontSize: 12, color: C.textMuted, background: C.feltMid, border: `1px solid ${C.feltBorder}`, borderRadius: 6, padding: '8px 14px', maxWidth: 340, lineHeight: 1.7 }}>
+            Analysis Board → Share → Download PGN
+          </div>
+          <Btn onClick={() => setShowImport(true)} primary>Import PGN</Btn>
         </div>
       )}
 
@@ -181,22 +203,42 @@ export default function App() {
   );
 }
 
-function Btn({ children, onClick, variant }) {
+function Btn({ children, onClick, primary }) {
   return (
     <button
       onClick={onClick}
       style={{
-        padding: '5px 14px',
-        background: variant === 'ghost' ? 'transparent' : '#7ec8e3',
-        color: variant === 'ghost' ? '#7ec8e3' : '#000',
-        border: variant === 'ghost' ? '1px solid #7ec8e3' : 'none',
+        padding: '6px 16px',
+        background: primary ? C.gold : 'transparent',
+        color: primary ? '#1a1a0a' : C.textSec,
+        border: primary ? 'none' : `1px solid ${C.feltShine}`,
         borderRadius: 4,
         cursor: 'pointer',
         fontSize: 13,
-        fontWeight: 600,
+        fontWeight: primary ? 700 : 500,
+        transition: 'opacity 0.15s',
       }}
+      onMouseEnter={e => e.currentTarget.style.opacity = '0.85'}
+      onMouseLeave={e => e.currentTarget.style.opacity = '1'}
     >
       {children}
     </button>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <div style={{
+      color: '#6b8272',
+      fontSize: 10,
+      fontWeight: 700,
+      letterSpacing: '0.1em',
+      textTransform: 'uppercase',
+      marginBottom: 10,
+      borderBottom: '1px solid #3d5e4a',
+      paddingBottom: 6,
+    }}>
+      {children}
+    </div>
   );
 }
