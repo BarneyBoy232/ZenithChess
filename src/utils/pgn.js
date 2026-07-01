@@ -1,10 +1,9 @@
 // NAG codes → classification labels/colours (matching chess.com)
 export const NAG_MAP = {
-  1: { label: 'Best Move',  symbol: '★',  color: '#5a9e3a' },
-  2: { label: 'Mistake',    symbol: '?',  color: '#e58f2a' },
-  3: { label: 'Brilliant',  symbol: '!!', color: '#1bada6' },
-  4: { label: 'Blunder',    symbol: '??', color: '#ca3431' },
-  6: { label: 'Inaccuracy', symbol: '?!', color: '#e8a520' },
+  3: { label: 'Brilliant',   symbol: '!!', color: '#1bada6' },
+  1: { label: 'Great Move',  symbol: '!',  color: '#5a9e3a' },
+  2: { label: 'Mistake',     symbol: '?',  color: '#e58f2a' },
+  4: { label: 'Blunder',     symbol: '??', color: '#ca3431' },
 };
 
 // ─── Zen metadata (stored in PGN comments as [%zen key:val ...]) ──────────────

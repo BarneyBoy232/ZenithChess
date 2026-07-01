@@ -114,7 +114,7 @@ export default function App() {
         <main style={{
           flex: 1,
           display: 'grid',
-          gridTemplateColumns: '436px 1fr 290px',
+          gridTemplateColumns: 'min-content 1fr 290px',
           overflow: 'hidden',
           height: 'calc(100vh - 52px)',
         }}>

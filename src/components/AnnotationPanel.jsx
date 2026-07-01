@@ -2,11 +2,10 @@ import { useState, useEffect } from 'react';
 
 // Chess.com classification set (trimmed to meaningful ones for opening study)
 const CLASSIFICATIONS = [
-  { nag: 3,  symbol: '!!', label: 'Brilliant',   bg: '#1bada6', icon: '!!' },
-  { nag: 1,  symbol: '!',  label: 'Best Move',    bg: '#5a9e3a', icon: '★'  },
-  { nag: 6,  symbol: '?!', label: 'Inaccuracy',   bg: '#e8a520', icon: '?!' },
-  { nag: 2,  symbol: '?',  label: 'Mistake',      bg: '#e58f2a', icon: '?'  },
-  { nag: 4,  symbol: '??', label: 'Blunder',      bg: '#ca3431', icon: '??' },
+  { nag: 3, label: 'Brilliant',  bg: '#1bada6', icon: '!!' },
+  { nag: 1, label: 'Great Move', bg: '#5a9e3a', icon: '!'  },
+  { nag: 2, label: 'Mistake',    bg: '#e58f2a', icon: '?'  },
+  { nag: 4, label: 'Blunder',    bg: '#ca3431', icon: '??' },
 ];
 
 const NAG_SET = new Set(CLASSIFICATIONS.map(c => c.nag));

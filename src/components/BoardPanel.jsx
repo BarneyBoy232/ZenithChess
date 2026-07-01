@@ -4,53 +4,54 @@ import PieceSetSwitcher, { buildCustomPieces } from './PieceSetSwitcher';
 import BoardThemeSwitcher, { BOARD_THEMES } from './BoardThemeSwitcher';
 
 export default function BoardPanel({ fen, orientation = 'white', onNext, onPrev }) {
-  const [pieceSet,    setPieceSet]    = useState('cburnett');
+  const [pieceSet,     setPieceSet]     = useState('cburnett');
   const [boardThemeId, setBoardThemeId] = useState('felt');
-  const [boardSize,   setBoardSize]   = useState(404);
+  const [boardSize,    setBoardSize]    = useState(360);
 
+  const theme = BOARD_THEMES.find(t => t.id === boardThemeId) ?? BOARD_THEMES[0];
   const customPieces = buildCustomPieces(pieceSet);
-  const theme = BOARD_THEMES.find(t => t.id === boardThemeId) || BOARD_THEMES[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: boardSize }}>
 
-      {/* Board */}
+      {/* Board — key forces full remount on piece/theme change */}
       <div style={{
-        width: boardSize,
-        maxWidth: '100%',
         borderRadius: 4,
         overflow: 'hidden',
-        boxShadow: '0 6px 24px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.4)',
+        boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
+        flexShrink: 0,
       }}>
-        {/* key forces full re-mount when piece set or board theme changes */}
         <Chessboard
-          key={`${pieceSet}-${boardThemeId}`}
+          key={`${pieceSet}__${boardThemeId}`}
           position={fen}
           boardOrientation={orientation}
           customPieces={customPieces}
           arePiecesDraggable={false}
           customDarkSquareStyle={theme.dark}
           customLightSquareStyle={theme.light}
-          customBoardStyle={theme.board}
+          customBoardStyle={theme.board ?? {}}
           boardWidth={boardSize}
         />
       </div>
 
-      {/* ← → navigation */}
+      {/* Prev / Next */}
       <div style={{ display: 'flex', gap: 6 }}>
-        <NavBtn onClick={onPrev} label="◀ Prev" />
-        <NavBtn onClick={onNext} label="Next ▶" />
+        <NavBtn onClick={onPrev}>◀ Prev</NavBtn>
+        <NavBtn onClick={onNext}>Next ▶</NavBtn>
       </div>
 
-      {/* Board size slider */}
+      {/* Size slider */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ color: '#6b8272', fontSize: 11, fontWeight: 600, flexShrink: 0 }}>SIZE</span>
+        <span style={{ color: '#6b8272', fontSize: 10, fontWeight: 700, flexShrink: 0 }}>SIZE</span>
         <input
-          type="range" min={240} max={560} step={8}
+          type="range" min={240} max={600} step={8}
           value={boardSize}
           onChange={e => setBoardSize(Number(e.target.value))}
           style={{ flex: 1, accentColor: '#c8a84b' }}
         />
+        <span style={{ color: '#6b8272', fontSize: 10, width: 30, textAlign: 'right', flexShrink: 0 }}>
+          {boardSize}
+        </span>
       </div>
 
       {/* Piece set */}
@@ -62,26 +63,20 @@ export default function BoardPanel({ fen, orientation = 'white', onNext, onPrev 
   );
 }
 
-function NavBtn({ onClick, label }) {
+function NavBtn({ onClick, children }) {
   return (
     <button
       onClick={onClick}
       style={{
-        flex: 1,
-        padding: '6px 0',
-        background: '#2a4030',
-        border: '1px solid #3d5e4a',
-        borderRadius: 4,
-        color: '#a8b89e',
-        cursor: 'pointer',
-        fontSize: 13,
-        fontWeight: 600,
-        transition: 'background 0.1s',
+        flex: 1, padding: '6px 0',
+        background: '#2a4030', border: '1px solid #3d5e4a',
+        borderRadius: 4, color: '#a8b89e',
+        cursor: 'pointer', fontSize: 13, fontWeight: 600,
       }}
       onMouseEnter={e => e.currentTarget.style.background = '#365240'}
       onMouseLeave={e => e.currentTarget.style.background = '#2a4030'}
     >
-      {label}
+      {children}
     </button>
   );
 }
