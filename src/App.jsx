@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { usePGN } from './hooks/usePGN';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import BoardPanel from './components/BoardPanel';
 import OpeningTree from './components/OpeningTree';
 import AnnotationPanel from './components/AnnotationPanel';
@@ -23,9 +24,10 @@ const C = {
 };
 
 export default function App() {
-  const { headers, tree, selectedId, boardFen, error, loadPGN, selectNode, goNext, goPrev, updateNodeData, exportPGN } = usePGN();
+  const { headers, tree, selectedId, boardFen, error, loadPGN, clearStudy, selectNode, goNext, goPrev, updateNodeData, exportPGN } = usePGN();
   const [showImport, setShowImport] = useState(false);
   const [orientation, setOrientation] = useState('white');
+  const isNarrow = useMediaQuery('(max-width: 900px)');
 
   // Keyboard navigation
   useEffect(() => {
@@ -56,6 +58,34 @@ export default function App() {
     URL.revokeObjectURL(a.href);
   }
 
+  function handleClear() {
+    if (window.confirm('Clear the current study? Export first if you want to keep your annotations.')) {
+      clearStudy();
+    }
+  }
+
+  // Shared panel pieces (arranged differently for desktop vs mobile)
+  const boardPanel = <BoardPanel fen={boardFen} orientation={orientation} onNext={goNext} onPrev={goPrev} />;
+
+  const widgetsPanel = (
+    <>
+      <Dropdown
+        key={`${selectedId || 'start'}-opts`}
+        title="Move Options"
+        icon="⑃"
+        defaultOpen
+        badge={continuations.length > 1 ? continuations.length : null}
+      >
+        <div style={{ marginTop: 6 }}>
+          <MoveOptions options={continuations} onSelect={selectNode} />
+        </div>
+      </Dropdown>
+      <AnnotationPanel node={selectedNode} onUpdate={updateNodeData} />
+    </>
+  );
+
+  const treePanel = <OpeningTree tree={tree} selectedId={selectedId} onSelect={selectNode} />;
+
   return (
     <div style={{ minHeight: '100vh', background: C.feltDark, color: C.text, fontFamily: 'system-ui, sans-serif', display: 'flex', flexDirection: 'column' }}>
 
@@ -63,12 +93,13 @@ export default function App() {
       <header style={{
         background: C.feltMid,
         borderBottom: `1px solid ${C.feltBorder}`,
-        padding: '0 20px',
+        padding: isNarrow ? '8px 14px' : '0 20px',
         display: 'flex',
         alignItems: 'center',
-        gap: 18,
-        height: 52,
+        gap: isNarrow ? 10 : 18,
+        minHeight: 52,
         flexShrink: 0,
+        flexWrap: 'wrap',
       }}>
         {/* Logo mark */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -78,8 +109,8 @@ export default function App() {
           </span>
         </div>
 
-        {/* Game title */}
-        {tree && (
+        {/* Game title (hidden on very narrow) */}
+        {tree && !isNarrow && (
           <div style={{
             background: C.feltLight,
             border: `1px solid ${C.feltBorder}`,
@@ -94,7 +125,7 @@ export default function App() {
           </div>
         )}
 
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Btn onClick={() => setShowImport(true)} primary>Import PGN</Btn>
           {tree && <Btn onClick={handleExport}>Export PGN</Btn>}
           {tree && (
@@ -102,6 +133,7 @@ export default function App() {
               ⇅ Flip
             </Btn>
           )}
+          {tree && <Btn onClick={handleClear}>Clear</Btn>}
         </div>
       </header>
 
@@ -112,8 +144,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Main layout: board centrepiece + widgets on top, flowchart tree below */}
-      {tree && (
+      {/* ── DESKTOP layout: board + widgets on top, tree below ── */}
+      {tree && !isNarrow && (
         <main style={{
           flex: 1,
           display: 'flex',
@@ -121,75 +153,50 @@ export default function App() {
           overflow: 'hidden',
           height: 'calc(100vh - 52px)',
         }}>
-
-          {/* ── Top: board (centrepiece) + control widgets ── */}
-          <div style={{
-            display: 'flex',
-            flex: '1 1 auto',
-            minHeight: 0,
-            borderBottom: `1px solid ${C.feltBorder}`,
-          }}>
-
+          <div style={{ display: 'flex', flex: '1 1 auto', minHeight: 0, borderBottom: `1px solid ${C.feltBorder}` }}>
             {/* Board — the main focus */}
             <div style={{
-              flex: 1,
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'flex-start',
-              padding: 20,
-              overflowY: 'auto',
-              background: C.feltMid,
+              flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'flex-start',
+              padding: 20, overflowY: 'auto', background: C.feltMid,
             }}>
-              <BoardPanel fen={boardFen} orientation={orientation} onNext={goNext} onPrev={goPrev} />
+              {boardPanel}
             </div>
-
-            {/* Control widgets (dropdowns) */}
+            {/* Control widgets */}
             <div style={{
-              width: 360,
-              flexShrink: 0,
-              borderLeft: `1px solid ${C.feltBorder}`,
-              padding: 14,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              background: C.feltDark,
+              width: 360, flexShrink: 0, borderLeft: `1px solid ${C.feltBorder}`,
+              padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, background: C.feltDark,
             }}>
-              {/* Move options dropdown */}
-              <Dropdown
-                key={`${selectedId || 'start'}-opts`}
-                title="Move Options"
-                icon="⑃"
-                defaultOpen
-                badge={continuations.length > 1 ? continuations.length : null}
-              >
-                <div style={{ marginTop: 6 }}>
-                  <MoveOptions options={continuations} onSelect={selectNode} />
-                </div>
-              </Dropdown>
-
-              {/* Annotation (contains Notes + Classification dropdowns) */}
-              <AnnotationPanel node={selectedNode} onUpdate={updateNodeData} />
+              {widgetsPanel}
             </div>
           </div>
-
-          {/* ── Bottom: flowchart tree, full width ── */}
-          <div style={{
-            flex: '0 0 40%',
-            minHeight: 160,
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            background: C.feltDark,
-          }}>
+          {/* Tree */}
+          <div style={{ flex: '0 0 40%', minHeight: 160, overflow: 'hidden', display: 'flex', flexDirection: 'column', background: C.feltDark }}>
             <div style={{ padding: '8px 16px 0' }}>
               <SectionLabel>Opening Tree — click a move to jump to it</SectionLabel>
             </div>
-            <div style={{ flex: 1, overflow: 'auto' }}>
-              <OpeningTree tree={tree} selectedId={selectedId} onSelect={selectNode} />
-            </div>
+            <div style={{ flex: 1, overflow: 'auto' }}>{treePanel}</div>
           </div>
+        </main>
+      )}
 
+      {/* ── MOBILE layout: everything stacked, page scrolls ── */}
+      {tree && isNarrow && (
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          {/* Board */}
+          <div style={{ padding: 14, display: 'flex', justifyContent: 'center', background: C.feltMid, borderBottom: `1px solid ${C.feltBorder}` }}>
+            {boardPanel}
+          </div>
+          {/* Widgets */}
+          <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, background: C.feltDark, borderBottom: `1px solid ${C.feltBorder}` }}>
+            {widgetsPanel}
+          </div>
+          {/* Tree */}
+          <div style={{ background: C.feltDark }}>
+            <div style={{ padding: '10px 14px 0' }}>
+              <SectionLabel>Opening Tree — click a move to jump to it</SectionLabel>
+            </div>
+            <div style={{ maxHeight: '70vh', overflow: 'auto' }}>{treePanel}</div>
+          </div>
         </main>
       )}
 
