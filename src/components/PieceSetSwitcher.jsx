@@ -8,15 +8,16 @@ export const PIECE_SETS = [
 
 const PIECE_CODES = ['wP','wN','wB','wR','wQ','wK','bP','bN','bB','bR','bQ','bK'];
 
-// Build customPieces object for react-chessboard
+// Build the pieces render object for react-chessboard v5.
+// v5 signature: each entry is a render fn; the piece fills its square (100%).
 export function buildCustomPieces(setId) {
   const pieces = {};
   for (const code of PIECE_CODES) {
-    pieces[code] = ({ squareWidth }) => (
+    pieces[code] = () => (
       <img
         src={`/pieces/${setId}/${code}.svg`}
         alt={code}
-        style={{ width: squareWidth, height: squareWidth }}
+        style={{ width: '100%', height: '100%' }}
         draggable={false}
       />
     );

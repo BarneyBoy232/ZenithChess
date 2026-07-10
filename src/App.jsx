@@ -4,6 +4,8 @@ import BoardPanel from './components/BoardPanel';
 import OpeningTree from './components/OpeningTree';
 import AnnotationPanel from './components/AnnotationPanel';
 import ImportModal from './components/ImportModal';
+import Dropdown from './components/Dropdown';
+import MoveOptions, { getContinuations } from './components/MoveOptions';
 import { findNodeById } from './utils/pgn';
 
 const C = {
@@ -37,6 +39,7 @@ export default function App() {
   }, [goNext, goPrev]);
 
   const selectedNode = tree ? findNodeById(tree, selectedId) : null;
+  const continuations = tree ? getContinuations(tree, selectedNode) : [];
 
   function handleImport(pgn) {
     loadPGN(pgn);
@@ -109,79 +112,82 @@ export default function App() {
         </div>
       )}
 
-      {/* Main 3-panel layout */}
+      {/* Main layout: board centrepiece + widgets on top, flowchart tree below */}
       {tree && (
         <main style={{
           flex: 1,
-          display: 'grid',
-          gridTemplateColumns: 'min-content 1fr 290px',
+          display: 'flex',
+          flexDirection: 'column',
           overflow: 'hidden',
           height: 'calc(100vh - 52px)',
         }}>
 
-          {/* ── Left: Board ── */}
+          {/* ── Top: board (centrepiece) + control widgets ── */}
           <div style={{
-            borderRight: `1px solid ${C.feltBorder}`,
-            padding: 16,
+            display: 'flex',
+            flex: '1 1 auto',
+            minHeight: 0,
+            borderBottom: `1px solid ${C.feltBorder}`,
+          }}>
+
+            {/* Board — the main focus */}
+            <div style={{
+              flex: 1,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'flex-start',
+              padding: 20,
+              overflowY: 'auto',
+              background: C.feltMid,
+            }}>
+              <BoardPanel fen={boardFen} orientation={orientation} onNext={goNext} onPrev={goPrev} />
+            </div>
+
+            {/* Control widgets (dropdowns) */}
+            <div style={{
+              width: 360,
+              flexShrink: 0,
+              borderLeft: `1px solid ${C.feltBorder}`,
+              padding: 14,
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              background: C.feltDark,
+            }}>
+              {/* Move options dropdown */}
+              <Dropdown
+                key={`${selectedId || 'start'}-opts`}
+                title="Move Options"
+                icon="⑃"
+                defaultOpen
+                badge={continuations.length > 1 ? continuations.length : null}
+              >
+                <div style={{ marginTop: 6 }}>
+                  <MoveOptions options={continuations} onSelect={selectNode} />
+                </div>
+              </Dropdown>
+
+              {/* Annotation (contains Notes + Classification dropdowns) */}
+              <AnnotationPanel node={selectedNode} onUpdate={updateNodeData} />
+            </div>
+          </div>
+
+          {/* ── Bottom: flowchart tree, full width ── */}
+          <div style={{
+            flex: '0 0 40%',
+            minHeight: 160,
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
-            overflowY: 'auto',
-            background: C.feltMid,
-          }}>
-            <BoardPanel fen={boardFen} orientation={orientation} onNext={goNext} onPrev={goPrev} />
-
-            {/* Move info card */}
-            {selectedNode && (selectedNode.comment || selectedNode.zenMeta?.winrate !== undefined || selectedNode.zenMeta?.commonality !== undefined) && (
-              <div style={{
-                background: C.feltLight,
-                border: `1px solid ${C.feltBorder}`,
-                borderRadius: 6,
-                padding: '10px 12px',
-                fontSize: 12,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 5,
-              }}>
-                {selectedNode.comment && (
-                  <p style={{ color: C.textSec, margin: 0 }}>📝 {selectedNode.comment}</p>
-                )}
-                {selectedNode.zenMeta?.winrate !== undefined && (
-                  <p style={{ margin: 0 }}>
-                    <span style={{ color: C.textMuted }}>Win rate </span>
-                    <strong style={{ color: C.gold }}>{selectedNode.zenMeta.winrate}%</strong>
-                  </p>
-                )}
-                {selectedNode.zenMeta?.commonality !== undefined && (
-                  <p style={{ margin: 0 }}>
-                    <span style={{ color: C.textMuted }}>Commonality </span>
-                    <strong style={{ color: C.textSec }}>#{selectedNode.zenMeta.commonality}</strong>
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* ── Centre: Opening tree ── */}
-          <div style={{
-            borderRight: `1px solid ${C.feltBorder}`,
-            padding: '14px 16px',
-            overflowY: 'auto',
             background: C.feltDark,
           }}>
-            <SectionLabel>Opening Tree</SectionLabel>
-            <OpeningTree tree={tree} selectedId={selectedId} onSelect={selectNode} />
-          </div>
-
-          {/* ── Right: Annotations ── */}
-          <div style={{
-            padding: '14px',
-            overflowY: 'auto',
-            background: C.feltMid,
-            borderLeft: `1px solid ${C.feltBorder}`,
-          }}>
-            <SectionLabel>Annotate</SectionLabel>
-            <AnnotationPanel node={selectedNode} onUpdate={updateNodeData} />
+            <div style={{ padding: '8px 16px 0' }}>
+              <SectionLabel>Opening Tree — click a move to jump to it</SectionLabel>
+            </div>
+            <div style={{ flex: 1, overflow: 'auto' }}>
+              <OpeningTree tree={tree} selectedId={selectedId} onSelect={selectNode} />
+            </div>
           </div>
 
         </main>
