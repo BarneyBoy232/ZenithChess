@@ -105,24 +105,26 @@ function ChildConnector({ position }) {
 function FlowSegment({ node, selectedId, onSelect }) {
   if (!node) return null;
 
-  // Linear run up to and including first branch node
+  // Collect the trunk: consecutive moves with no alternatives.
+  // Stop at the first node that HAS variations — that node is the branch head,
+  // and it is itself one of the sibling choices (NOT part of the trunk).
   const linear = [];
+  let head = null;
   let cur = node;
   while (cur) {
+    if ((cur.variations?.length ?? 0) > 0) { head = cur; break; }
     linear.push(cur);
-    if ((cur.variations?.length ?? 0) > 0 || !cur.next) break;
     cur = cur.next;
   }
 
-  const last     = linear[linear.length - 1];
-  const branches = (last.variations?.length ?? 0) > 0
-    ? [last.next, ...last.variations].filter(Boolean)
-    : [];
+  // Siblings at the choice point = the head move + its alternative variations.
+  // Each sibling's own continuation is drawn beneath it.
+  const siblings = head ? [head, ...head.variations] : [];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 
-      {/* Linear boxes with straight arrows */}
+      {/* Trunk boxes with straight arrows */}
       {linear.map((n, i) => (
         <Fragment key={n.id}>
           {i > 0 && <DownArrow />}
@@ -130,22 +132,39 @@ function FlowSegment({ node, selectedId, onSelect }) {
         </Fragment>
       ))}
 
-      {/* Branch fork */}
-      {branches.length > 0 && (
+      {/* Branch fork: head + variations as siblings */}
+      {siblings.length > 0 && (
         <>
-          {/* Short stem from the branch node */}
-          <div style={{ width: 2, height: 10, background: LINE }} />
+          {/* Arrow down from the trunk into the fork (only if there was a trunk) */}
+          {linear.length > 0 && <DownArrow />}
 
           <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-            {branches.map((b, i) => {
-              const position = branches.length === 1 ? 'only'
+            {siblings.map((sib, i) => {
+              const position = siblings.length === 1 ? 'only'
                              : i === 0 ? 'first'
-                             : i === branches.length - 1 ? 'last'
+                             : i === siblings.length - 1 ? 'last'
                              : 'middle';
               return (
-                <div key={b.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0 12px' }}>
+                <div key={sib.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0 12px' }}>
                   <ChildConnector position={position} />
-                  <FlowSegment node={b} selectedId={selectedId} onSelect={onSelect} />
+                  {i === 0
+                    ? (
+                      // Head sibling: render its box, then its continuation below
+                      // (its variations are the OTHER siblings, so don't re-expand).
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <MoveBox node={sib} isSelected={selectedId === sib.id} onClick={onSelect} />
+                        {sib.next && (
+                          <>
+                            <DownArrow />
+                            <FlowSegment node={sib.next} selectedId={selectedId} onSelect={onSelect} />
+                          </>
+                        )}
+                      </div>
+                    )
+                    : (
+                      // Variation sibling: render its whole line normally.
+                      <FlowSegment node={sib} selectedId={selectedId} onSelect={onSelect} />
+                    )}
                 </div>
               );
             })}
